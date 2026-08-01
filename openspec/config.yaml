@@ -1,32 +1,72 @@
 schema: spec-driven
 
-# 项目上下文（可选）
-# 在创建 artifact 时会展示给 AI。
-# 可添加你的技术栈、规范约定、风格指南、领域知识等。
-# 示例：
-#   context: |
-#     技术栈：TypeScript、React、Node.js
-#     我们使用 conventional commits
-#     领域：电商平台
+context: |
+  项目名称：Mall Practice
 
-# 单个 artifact 的规则（可选）
-# 为特定 artifact 添加自定义规则。
-# 示例：
-#   rules:
-#     proposal:
-#       - proposal 控制在 500 字以内
-#       - 始终包含 "Non-goals"（非目标）章节
-#     tasks:
-#       - 将任务拆分为最多 2 小时的小块
+  这是一个全新的 PC 端电商学习项目，使用
+  OpenSpec 1.7 与 Claude Code 开发。
 
-# 单个操作的指导（可选）
-# 为 apply 和 archive 操作的执行方式添加建议性指导。
-# 这与上面的 artifact 规则相互独立。
-# 示例：
-#   operations:
-#     apply:
-#       guidance:
-#         - 保持测试摘要简洁
-#     archive:
-#       guidance:
-#         - 在结束前总结归档结果
+  业务目标：
+  构建一个小而完整的在线购物系统，演示
+  商品浏览、用户认证、购物车、结算、
+  订单管理以及基础后台管理。
+
+  仓库结构：
+  - backend：Java 21 与 Spring Boot 3
+  - frontend：Vue 3、TypeScript 与 Vite
+  - openspec：需求、设计与变更历史
+
+  后端技术栈：
+  - Java 21
+  - Spring Boot 3
+  - Maven
+  - Spring Data JPA
+  - Spring Security
+  - PostgreSQL
+  - Flyway
+  - JUnit 5
+  - Testcontainers
+
+  前端技术栈：
+  - Vue 3
+  - TypeScript
+  - Vite
+  - Pinia
+  - Vue Router
+  - Axios
+  - Element Plus
+  - Vitest
+
+  工程规范：
+  - 在可行的情况下，一个 OpenSpec change 对应一个业务能力
+  - 前后端协作采用 API 优先设计
+  - 不直接暴露持久化实体
+  - 所有有意义的需求都应包含可测试的场景
+  - 数据库变更必须使用 Flyway
+  - 时间值使用 UTC
+  - 开发环境应通过 Docker Compose 运行
+
+rules:
+  proposal:
+    - 清晰区分目标、范围与非目标。
+    - 指出受影响的前端与后端区域。
+    - 保持每个 change 足够小，以便独立评审。
+    - 不要仅因为某个功能可能有用就添加未来功能。
+
+  specs:
+    - 将需求写成可观察的系统行为。
+    - 每条需求必须包含至少一个场景。
+    - 在相关时纳入校验、空数据、错误与授权场景。
+    - 避免实现细节，除非它们是外部强制要求的。
+
+  design:
+    - 描述前后端边界。
+    - 记录 API 契约与主要数据模型决策。
+    - 说明重要的替代方案与权衡取舍。
+    - 识别安全、一致性与迁移风险。
+
+  tasks:
+    - 明确拆分后端、前端、数据库与测试工作。
+    - 任务应可独立验证。
+    - 将基础设施前置条件排在依赖它的业务任务之前。
+    - 纳入验证任务，而不是把测试当作隐含步骤。
