@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: mall-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/mall}
+    username: ${DB_USERNAME:mall}
+    password: ${DB_PASSWORD:mall}
+  jpa:
+    hibernate:
+      # Flyway 拥有 schema；JPA 仅校验实体与 schema 是否漂移，不建表。
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 仅暴露 health，避免泄露 env/beans/metrics 等端点。
+        include: health
+  endpoint:
+    health:
+      show-details: never
