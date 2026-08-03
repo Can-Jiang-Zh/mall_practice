@@ -94,12 +94,15 @@ frontend/
 ### D5. 端口与配置约定
 | 组件 | 端口 | 说明 |
 |------|------|------|
-| PostgreSQL | 5432 | docker-compose 暴露 |
+| PostgreSQL | 5432 | docker-compose 暴露;宿主端口用 `DB_PORT` 覆盖(默认 5432) |
 | Backend | 8080 | Spring Boot 默认 |
 | Frontend | 5173 | Vite 默认 |
 
 - 数据库连接、用户名、密码通过 `application.yml` 提供**本地默认值**,与 compose 的
   环境变量对齐(如 db=`mall`, user=`mall`, password=`mall`);可用环境变量覆盖。
+- compose 宿主端口写为 `"${DB_PORT:-5432}:5432"`:默认仍是 5432,干净机器开箱即跑;
+  本机 5432 被占用时用 `DB_PORT=5433 docker compose up -d db` + 后端
+  `DB_URL=jdbc:postgresql://localhost:5433/mall` 覆盖(落实本设计 Risks 中的端口冲突缓解)。
 - 理由:开箱即跑;开发用弱口令仅限本地,不提交任何真实密钥(符合 Git 规范)。
 
 ### D6. Flyway 拥有 schema,JPA 不建表
