@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCatalogStore } from '@/stores/catalog'
@@ -8,12 +8,22 @@ const route = useRoute()
 const store = useCatalogStore()
 const { detail, detailLoading, detailError, detailNotFound } = storeToRefs(store)
 
+// 图片加载失败标志；每次切换商品时重置。
+const imageFailed = ref(false)
+
 function load() {
+  imageFailed.value = false
   const id = Number(route.params.id)
-  void store.loadDetail(id)
+  // 仅正整数为合法商品标识；NaN/0/负数/小数直接判「不存在」，不发请求。
+  if (Number.isInteger(id) && id > 0) {
+    void store.loadDetail(id)
+  } else {
+    store.showDetailNotFound()
+  }
 }
 
-onMounted(load)
+// 监听路由参数：覆盖首次进入与商品间导航（组件复用）两种触发。
+watch(() => route.params.id, load, { immediate: true })
 
 function priceText(price: number): string {
   return `￥${price.toFixed(2)}`
@@ -44,7 +54,12 @@ function priceText(price: number): string {
 
     <article v-else-if="detail" class="content" data-testid="product-detail">
       <div class="media">
-        <img v-if="detail.imageUrl" :src="detail.imageUrl" :alt="detail.name" />
+        <img
+          v-if="detail.imageUrl && !imageFailed"
+          :src="detail.imageUrl"
+          :alt="detail.name"
+          @error="imageFailed = true"
+        />
         <div v-else class="placeholder" data-testid="image-placeholder">暂无图片</div>
       </div>
 

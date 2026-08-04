@@ -2,7 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useCatalogStore } from './catalog'
 import * as service from '@/services/catalog.service'
-import type { Page, ProductSummary } from '@/types/catalog'
+import type { Page, ProductDetail, ProductSummary } from '@/types/catalog'
+
+function detailOf(id: number): ProductDetail {
+  return {
+    id, name: `商品${id}`, description: '描述', price: 1999, imageUrl: null,
+    stock: 5, inStock: true, categoryId: 1, categoryName: '手机数码', createdAt: '2026-01-11T00:00:00Z',
+  }
+}
 
 function pageOf(items: ProductSummary[], total = items.length): Page<ProductSummary> {
   return { items, page: 1, size: 12, total, totalPages: total === 0 ? 0 : 1 }
@@ -83,5 +90,22 @@ describe('catalog store', () => {
     expect(store.detailNotFound).toBe(true)
     expect(store.detailError).toBeNull()
     expect(store.detail).toBeNull()
+  })
+
+  it('keeps the last requested product when responses arrive out of order', async () => {
+    let resolveA!: (v: ProductDetail) => void
+    const pendingA = new Promise<ProductDetail>((r) => { resolveA = r })
+    vi.spyOn(service, 'fetchProduct').mockImplementation((id: number) =>
+      id === 1 ? pendingA : Promise.resolve(detailOf(id)),
+    )
+    const store = useCatalogStore()
+
+    const loadA = store.loadDetail(1) // 先发，慢
+    const loadB = store.loadDetail(2) // 后发，先返回
+    resolveA(detailOf(1)) // A 的慢响应最后到达
+    await Promise.all([loadA, loadB])
+
+    // 以最后请求（B）为准，不被后到的 A 覆盖
+    expect(store.detail?.id).toBe(2)
   })
 })
