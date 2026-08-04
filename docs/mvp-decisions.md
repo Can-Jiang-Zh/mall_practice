@@ -142,6 +142,69 @@ order
 - "下单即扣库存"意味着这些永不付款的订单会永久占用库存(MVP 可接受)。
 - 不引入任何支付状态字段;第二版若加支付,用新的 Change 增列并扩展状态机(如 `PENDING_PAYMENT → PAID`)。
 
+## 10. ② product-catalog 探索结论 (v1)
+
+> 探索日期:2026-08-03(`/opsx:explore`)。本节是 Change ② 的边界快照,尚未创建 Change、未写代码。
+> 与既有决策的关系:细化 §4(扁平分类/模糊搜索)、§7(catalog 异常场景)、§8(图片不快照)、§10(无 SKU)、§16(金额类型)。
+
+**范围(Change ②)**:一个完整"读商品"能力,含三个端点:
+- `GET /products`:列表(分页 + 名称模糊 + 排序 + 仅上架)
+- `GET /products/{id}`:详情(含不存在 → 404)
+- `GET /categories`:分类列表(供筛选下拉)
+
+数据来自 Flyway seed,本 Change 无任何写接口(上下架/改库存/改价留给 ⑥)。
+
+### 10.1 数据模型(拟)
+
+```
+category                      product
+ ├ id                          ├ id
+ └ name                        ├ name
+                               ├ description        (仅详情返回)
+                               ├ price   numeric(_,2) 人民币, 约束 > 0
+                               ├ image_url           可空 → 前端占位图
+                               ├ stock   int ≥ 0     售罄=0 可见不可买
+                               ├ status  ACTIVE/INACTIVE  仅读路径用;切换接口留给 ⑥
+                               ├ category_id  FK → category
+                               └ created_at (UTC timestamptz)
+```
+
+- **分类独立建模**(独立表 + FK),即便是扁平分类:换来干净的 `GET /categories` 契约与引用完整性。
+- **status 现在就加最小字段**,只为让读路径能落"只展示上架 + 下架访问 404"两条 scenario;不做切换接口。
+
+### 10.2 API 契约要点
+
+| 项 | 决定 |
+|---|---|
+| 分页 | 对外 **1-based** `page`(后端边界转 Spring 0-based);响应带 `page/size/total/totalPages`;越界 → 返回空页,非报错 |
+| 搜索 | name `ILIKE '%kw%'`(大小写不敏感);关键词 trim;空词 = 不过滤;**不含** description;无全文/精确搜索 |
+| 排序 | 白名单单字段:`{ default = createdAt desc, priceAsc, priceDesc }`;非法 sort 值回退默认;不支持多字段组合 |
+| 可见性 | 列表仅返回 `status=ACTIVE`;下架商品按 id 访问 → **404**(不透露存在性) |
+| 库存暴露 | 列表返回 `inStock` 布尔;详情返回精确 `stock` 数字 |
+| 字段深度 | 列表 = id/name/price/imageUrl/category/inStock;详情额外 = description/stock/createdAt |
+
+### 10.3 边界数据处理
+
+| 情况 | 处理 |
+|---|---|
+| 无图片 imageUrl=null | API 正常返回 null;前端显示占位图,不报错 |
+| 无库存 stock=0 | 仍在列表显示,标记"售罄/缺货",加购按钮禁用(§7);不隐藏(隐藏=下架,二者分开) |
+| 价格为零/负 | 约束 `price > 0` 为商品不变量,写侧(seed/⑥)保证;读路径防御式按 `￥0.00` 原样显示不崩 |
+| 库存负值 | 读路径假设 seed 合法(`stock ≥ 0`);拒绝负库存是 ⑥ 写侧校验 |
+
+### 10.4 前端三态(沿用 health store 范式)
+
+- **loading**:骨架/加载中;翻页与改筛选沿用"清空再 loading",不做保留旧列表的乐观刷新。
+- **error**:加载失败提示 + 重试按钮(仿 HealthView 的"重新检查")。
+- **empty 细分两种**:
+  - A 目录本身为空 → "暂无商品"。
+  - B 搜索/筛选无结果 → "没有找到匹配的商品" + 清除筛选动作。
+- 分页越界 → 落到 empty(不是 error)。
+
+### 10.5 本 Change 出局(NON-GOALS,复述 §NON-GOALS 中与 catalog 相关者)
+
+全文/精确搜索、多级分类树、复杂组合筛选、SKU/多规格、商品评价/推荐/收藏、图集(多图)、上下架/改价/改库存等写接口。
+
 ## 待办(回到项目后可选的下一步)
 
 - [ ] 创建 ① bootstrap-infrastructure 的 change proposal
