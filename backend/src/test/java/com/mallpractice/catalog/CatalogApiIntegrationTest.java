@@ -169,6 +169,38 @@ class CatalogApiIntegrationTest {
         assertThat(detail).doesNotContain("下架", "inactive", "INACTIVE"); // 不透露已下架事实
     }
 
+    @Test
+    void detailReturns404ForNonNumericId() {
+        ResponseEntity<String> resp = rest.getForEntity("/api/products/abc", String.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        JsonNode body = parse(resp.getBody());
+        assertThat(body.get("title").asText()).isEqualTo("Product Not Found"); // RFC 7807 结构
+        assertThat(body.get("status").asInt()).isEqualTo(404);
+    }
+
+    @Test
+    void detailReturns404ForOverflowId() {
+        // 超出 64 位有符号整数范围
+        ResponseEntity<String> resp = rest.getForEntity("/api/products/99999999999999999999", String.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        JsonNode body = parse(resp.getBody());
+        assertThat(body.get("title").asText()).isEqualTo("Product Not Found");
+        assertThat(body.get("status").asInt()).isEqualTo(404);
+    }
+
+    @Test
+    void illegalIdAndMissingIdReturnIdenticalBodyWithoutRevealingExistence() {
+        // 非法 id 与不存在 id 的 404 响应体一致，不透露商品是否存在
+        JsonNode illegal = parse(rest.getForEntity("/api/products/abc", String.class).getBody());
+        JsonNode missing = parse(rest.getForEntity("/api/products/999999", String.class).getBody());
+
+        assertThat(illegal.get("title").asText()).isEqualTo(missing.get("title").asText());
+        assertThat(illegal.get("detail").asText()).isEqualTo(missing.get("detail").asText());
+        assertThat(illegal.get("status").asInt()).isEqualTo(missing.get("status").asInt());
+    }
+
     // ---- 库存 / 分类 / 无图 (5.6) ----------------------------------------
 
     @Test

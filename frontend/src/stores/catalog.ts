@@ -28,6 +28,8 @@ export const useCatalogStore = defineStore('catalog', () => {
   const detailLoading = ref(false)
   const detailError = ref<string | null>(null)
   const detailNotFound = ref(false)
+  // 详情请求序号：并发切换时只采纳最后一次请求，过期响应丢弃。
+  let detailRequestSeq = 0
 
   const hasActiveFilters = computed(
     () => keyword.value.trim() !== '' || categoryId.value != null,
@@ -95,21 +97,34 @@ export const useCatalogStore = defineStore('catalog', () => {
   }
 
   async function loadDetail(id: number): Promise<void> {
+    const requestId = ++detailRequestSeq
     detailLoading.value = true
     detailError.value = null
     detailNotFound.value = false
     detail.value = null
     try {
-      detail.value = await fetchProduct(id)
+      const result = await fetchProduct(id)
+      if (requestId !== detailRequestSeq) return // 已被更新的请求取代，丢弃过期响应
+      detail.value = result
     } catch (e) {
+      if (requestId !== detailRequestSeq) return
       if (axios.isAxiosError(e) && e.response?.status === 404) {
         detailNotFound.value = true
       } else {
         detailError.value = e instanceof Error ? e.message : '加载商品详情失败'
       }
     } finally {
-      detailLoading.value = false
+      if (requestId === detailRequestSeq) detailLoading.value = false
     }
+  }
+
+  // 非法路由参数等场景：直接置「不存在」态，并使任何在途详情请求过期。
+  function showDetailNotFound(): void {
+    detailRequestSeq++
+    detail.value = null
+    detailError.value = null
+    detailNotFound.value = true
+    detailLoading.value = false
   }
 
   return {
@@ -117,6 +132,7 @@ export const useCatalogStore = defineStore('catalog', () => {
     keyword, categoryId, sort, categories,
     detail, detailLoading, detailError, detailNotFound,
     hasActiveFilters, isEmptyCatalog, isEmptyFiltered,
-    loadProducts, loadCategories, setPage, applyFilters, clearFilters, loadDetail,
+    loadProducts, loadCategories, setPage, applyFilters, clearFilters,
+    loadDetail, showDetailNotFound,
   }
 })
